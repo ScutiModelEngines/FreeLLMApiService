@@ -2,6 +2,10 @@
 
 FreeLLMAPI is an MIT-licensed, self-hosted router that puts free LLM provider tiers behind one OpenAI-compatible `/v1` endpoint. The dashboard and API share LAN port `29652`, served by a small nginx (`freellmapi_proxy`) in front of the app. It lets ServiceHub frame the dashboard by adding the hub origin to the CSP `frame-ancestors`; set `SERVICE_FRAME_ANCESTORS` in `.env` (default `http://scutiserver1.local:29880`, space separated). [Upstream FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)
 
+## Bulk edit model stats
+
+Run `run.bat` and choose **2** to pull every model into `_models.csv`. Edit the file in Excel (`sizeLabel` is the dashboard's **Capability tier**, an empty limit cell means no limit). Choose **3** to review the changes and push them. Keep a copy of the pulled file if you want to undo.
+
 ## Deploy
 
 From Windows, run `run.bat` and choose **1 Deploy**, or run `run.bat deploy`. This copies the folder to `lex@scutiserver1.local:/media/ZimaOS-HD/Apps/ModelEngines/` for manual startup on the server.
