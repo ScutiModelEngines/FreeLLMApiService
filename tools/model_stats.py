@@ -62,8 +62,23 @@ def call(method: str, path: str, token: str = "", body: dict | None = None):
             time.sleep(int(error.headers.get("Retry-After") or 5))
 
 
+def dotenv(name: str) -> str:
+    """Read one value from the service .env; the process environment wins."""
+    if name in os.environ:
+        return os.environ[name]
+    try:
+        for line in (CSV_PATH.parent / ".env").read_text(encoding="utf-8-sig").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == name:
+                return value.strip().strip("\"'")
+    except OSError:
+        pass
+    return ""
+
+
 def login() -> str:
-    credentials = {"email": input("Dashboard email: "), "password": getpass.getpass("Password: ")}
+    credentials = {"email": dotenv("DASHBOARD_EMAIL") or input("Dashboard email: "),
+                   "password": dotenv("DASHBOARD_PASSWORD") or getpass.getpass("Password: ")}
     return call("POST", "/api/auth/login", body=credentials)["token"]
 
 
