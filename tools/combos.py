@@ -4,7 +4,7 @@ pull    writes every model to _models.csv with a score and a proposed chain.
 push    sends stat edits from the CSV, then makes each chain hold exactly the models of its `combo` rows.
         When a test log exists, only models that answered and are not paid are kept, and the ones that did
         not call the test tool go to `chats`. Smartest first, then fastest.
-weekly  pull, test, then ask to enable or disable models and push the chains, then ask to score the sources.
+weekly  add the providers' new models, pull, test (switched-off models that are not paid get a retry), then ask to enable or disable models and push the chains, then ask to score the sources.
         pull rewrites the CSV, so hand edits are lost.
 check   runs the offline self-check.
 
@@ -137,6 +137,7 @@ def confirm(question: str) -> bool:
 
 
 def weekly() -> None:
+    health.refresh()
     pull()
     health.test(then_score=False)
     if confirm("Apply the results (enable or disable models, then push the chains)?"):
