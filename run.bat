@@ -8,6 +8,7 @@ if /i "%~1"=="pull" goto pull
 if /i "%~1"=="push" goto push
 if /i "%~1"=="test" goto test
 if /i "%~1"=="apply" goto apply
+if /i "%~1"=="score" goto score
 
 :menu
 echo.
@@ -18,10 +19,12 @@ echo   2  Pull model stats to _models.csv
 echo   3  Push edited _models.csv to the server
 echo   4  Test every model and mark the free ones
 echo   5  Disable paid or broken models, enable working ones
+echo   6  Score sources from the last test log
 echo   Q  Quit
 echo.
-choice /c 12345Q /n /m "What do you want to do? "
-if errorlevel 6 exit /b 0
+choice /c 123456Q /n /m "What do you want to do? "
+if errorlevel 7 exit /b 0
+if errorlevel 6 goto score
 if errorlevel 5 goto apply
 if errorlevel 4 goto test
 if errorlevel 3 goto push
@@ -44,6 +47,11 @@ exit /b %errorlevel%
 
 :test
 uv run --no-project tools\health.py test
+pause
+exit /b %errorlevel%
+
+:score
+uv run --no-project tools\health.py score
 pause
 exit /b %errorlevel%
 
