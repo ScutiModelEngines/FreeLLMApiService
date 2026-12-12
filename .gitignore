@@ -2,3 +2,4 @@
 data/
 _models*.csv
 _default*.json
+__pycache__/
