@@ -84,7 +84,7 @@ def judge(row: dict, model: dict, lists: dict) -> str:
                         lists.get(base, {}).get(model["modelId"], ""), curated=base is None)
 
 
-def test(limit: str = "") -> None:
+def test(limit: str = "", then_score: bool = True) -> None:
     token = model_stats.login()
     models = model_stats.call("GET", "/api/models", token)
     by_name = {request_name(m): m for m in models}
@@ -101,7 +101,7 @@ def test(limit: str = "") -> None:
     counts = asyncio.run(model_test.run(model_stats.URL, key, names, TEST_PATH, group=group))
     lists = free.price_lists(sorted({m["endpointScope"] for m in models if m.get("endpointScope")}))
     print(dict(counts), "\nfree:", free.annotate(TEST_PATH, lambda r: judge(r, by_name[r["id"]], lists)), "|", TEST_PATH)
-    if not limit:  # a trial run is too small to judge a source
+    if then_score and not limit:  # a trial run is too small to judge a source
         score()
 
 
@@ -125,7 +125,7 @@ def plan(models: list[dict], results: list[dict], off: set[str] = frozenset()) -
     return changes
 
 
-def apply() -> None:
+def apply(ask: bool = True) -> None:
     with TEST_PATH.open(newline="", encoding="utf-8-sig") as file:
         results = list(csv.DictReader(file))
     token = model_stats.login()
@@ -136,7 +136,7 @@ def apply() -> None:
         label = f"{'enable' if on else 'disable'} ({reason})"
         summary[label] = summary.get(label, 0) + 1
     print(summary)
-    if not changes or input(f"Apply {len(changes)} change(s)? [y/N] ").lower() != "y":
+    if not changes or ask and input(f"Apply {len(changes)} change(s)? [y/N] ").lower() != "y":
         print("Nothing changed.")
         return
     backup = model_stats.CSV_PATH.with_name(f"_models.before_apply_{time.strftime('%Y%m%d_%H%M%S')}.csv")

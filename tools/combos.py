@@ -4,7 +4,8 @@ pull    writes every model to _models.csv with a score and a proposed chain.
 push    sends stat edits from the CSV, then makes each chain hold exactly the models of its `combo` rows.
         When a test log exists, only models that answered and are not paid are kept, and the ones that did
         not call the test tool go to `chats`. Smartest first, then fastest.
-weekly  test (with score), enable or disable models, pull, push. pull rewrites the CSV, so hand edits are lost.
+weekly  pull, test, then ask to enable or disable models and push the chains, then ask to score the sources.
+        pull rewrites the CSV, so hand edits are lost.
 check   runs the offline self-check.
 
 The order only matters for a chain whose strategy is Manual order; new chains are made that way and
@@ -69,6 +70,10 @@ def body_for(ids: list[int]) -> list[dict]:
 
 def push() -> None:
     model_stats.push()  # first, so a model switched on in the CSV can join a chain
+    push_chains()
+
+
+def push_chains(ask: bool = True) -> None:
     with model_stats.CSV_PATH.open(newline="", encoding="utf-8-sig") as file:
         rows = list(csv.DictReader(file))
     if rows and "combo" not in rows[0]:
@@ -96,7 +101,7 @@ def push() -> None:
         print(f"{name}: {'update' if profile else 'create'}, {len(ids)} models "
               f"(+{len(set(ids) - set(now))} -{len(set(now) - set(ids))})")
         todo.append((name, profile, body_for(ids)))
-    if not todo or input(f"Apply {len(todo)} chain(s)? [y/N] ").lower() != "y":
+    if not todo or ask and not confirm(f"Apply {len(todo)} chain(s)?"):
         print("No chain changed.")
         return
     for name, profile, body in todo:
@@ -114,11 +119,19 @@ def push() -> None:
             print(f"{name}: FAILED {error}")
 
 
+def confirm(question: str) -> bool:
+    return input(f"{question} [y/N] ").strip().lower() == "y"
+
+
 def weekly() -> None:
-    health.test()
-    health.apply()
     pull()
-    push()
+    health.test(then_score=False)
+    if confirm("Apply the results (enable or disable models, then push the chains)?"):
+        health.apply(ask=False)
+        pull()  # so the CSV shows the new on/off state
+        push_chains(ask=False)
+    if confirm("Score the sources from this test?"):
+        health.score()
 
 
 def check() -> None:
