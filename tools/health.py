@@ -1,7 +1,7 @@
 """Test every FreeLLMAPI model and keep only working, not-paid ones enabled.
 
 test [N]  one tiny chat request per model (N: only N models, spread over the list) -> _models_tests.csv
-apply     disable paid or broken models and enable the working ones again, after a y/N question
+apply     disable paid, broken and no-tool-call models, enable the working ones again, after a y/N question
 
 The test and the free check are the same files as in OmniRouteService (model_test.py, free.py).
 A pinned model gets no fallback, so a reply is that model's own. Failures can put a key on cooldown.
@@ -52,10 +52,11 @@ def plan(models: list[dict], results: list[dict]) -> list[tuple[dict, bool, str]
         row = tested.get(request_name(model))
         if row is None:
             continue
-        reason = "paid" if row.get("free") == "no" else row["status"]
-        if model["enabled"] and (row.get("free") == "no" or row["status"] in OFF):
+        reason = "paid" if row.get("free") == "no" else "no tool calls" if row.get("tools") == "no" else row["status"]
+        # No combo here can be chat-only, so a model that does not call tools is switched off.
+        if model["enabled"] and (row.get("free") == "no" or row.get("tools") == "no" or row["status"] in OFF):
             changes.append((model, False, reason))
-        elif not model["enabled"] and row["status"] == "ok" and row.get("free") != "no":
+        elif not model["enabled"] and row["status"] == "ok" and row.get("free") != "no" and row.get("tools") != "no":
             changes.append((model, True, "working"))
     return changes
 
@@ -95,6 +96,8 @@ def check() -> None:
     rows = [{"id": "paid", "status": "ok", "free": "no"}, {"id": "busy", "status": "rate_limit", "free": "yes"},
             {"id": "gone", "status": "not_found", "free": "unknown"}, {"id": "back", "status": "ok", "free": "likely"}]
     assert [(m["modelId"], on) for m, on, _ in plan(models, rows)] == [("paid", False), ("gone", False), ("back", True)]
+    talk = [{"id": "talk", "status": "ok", "free": "yes", "tools": "no"}]
+    assert [(m["modelId"], on) for m, on, _ in plan([{"modelId": "talk", "enabled": True}], talk)] == [("talk", False)]
     print("ok")
 
 

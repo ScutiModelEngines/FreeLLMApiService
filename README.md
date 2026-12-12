@@ -8,7 +8,7 @@ Run `run.bat` and choose **2** to pull every model into `_models.csv`. Edit the 
 
 ## Test models and find the free ones
 
-Run `run.bat` and choose **4** to send one tiny request to each model; `_models_tests.csv` gets its status and a `free` column: `yes` (the provider publishes a price of zero), `likely` (a built-in free-tier platform, or "free" in the name), `no` (it has a price, or was refused for lack of credit) or `unknown` (the provider publishes no price). Choose **5** to disable `no`, `not_found`, `invalid`, `auth` and `no_credit` models and enable disabled ones that now answer; it shows the counts, asks first and saves a backup CSV. The test uses provider quota and takes hours. `tools/model_test.py` and `tools/free.py` are the same files as in OmniRouteService.
+Run `run.bat` and choose **4** to send one tiny request to each model; `_models_tests.csv` gets its status and a `free` column: `yes` (the provider publishes a price of zero), `likely` (a built-in free-tier platform, or "free" in the name), `no` (it has a price, or was refused for lack of credit) or `unknown` (the provider publishes no price). Choose **5** to disable models that did not call the test tool (FreeLLMAPI has no chat-only combo), `no`, `not_found`, `invalid`, `auth` and `no_credit` models and enable disabled ones that now answer; it shows the counts, asks first and saves a backup CSV. The test uses provider quota and takes hours. `tools/model_test.py` and `tools/free.py` are the same files as in OmniRouteService.
 
 ## Deploy
 
