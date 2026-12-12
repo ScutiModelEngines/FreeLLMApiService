@@ -45,7 +45,7 @@ def changes(row: dict, live: dict) -> dict:
     return body
 
 
-def call(method: str, path: str, token: str = "", body: dict | None = None):
+def call(method: str, path: str, token: str = "", body: dict | None = None, timeout: int = 30):
     """Send one JSON request, waiting out the server's rate limit."""
     headers = {"Content-Type": "application/json"}
     if token:
@@ -54,7 +54,7 @@ def call(method: str, path: str, token: str = "", body: dict | None = None):
     request = urllib.request.Request(URL + path, data, headers, method=method)
     while True:
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
             detail = error.read().decode()

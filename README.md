@@ -4,7 +4,7 @@ FreeLLMAPI is an MIT-licensed, self-hosted router that puts free LLM provider ti
 
 ## Weekly benchmark and adjustments
 
-Run `run.bat` and choose **2** (or `run.bat weekly`). It asks every provider for its current list and adds the new models that are not known to be paid, pulls every model into `_models.csv`, then sends one tiny request to each model. Switched-off models that are not known to be paid are switched on for the test and off again after it, so this takes much longer than testing only the enabled ones; a model with no published price is included, and could charge a key that has credit. It then asks two questions:
+Run `run.bat` and choose **2** (or `run.bat weekly`). It asks every provider for its current list and adds the new models of every type that are not known to be paid (it prints any the server refuses, such as video models on a custom provider), pulls every model into `_models.csv`, then sends one tiny request to each model. Switched-off models that are not known to be paid are switched on for the test and off again after it, so this takes much longer than testing only the enabled ones; a model with no published price is included, and could charge a key that has credit. It then asks two questions:
 
 1. **Apply the results?** Yes disables `no`, `not_found`, `invalid`, `auth`, `no_credit` and disabled-source models, enables working ones (a backup CSV is saved), and pushes the chat combos. No leaves the server as it is.
 2. **Score the sources?** Yes updates `_models_sources.csv` from this test.
