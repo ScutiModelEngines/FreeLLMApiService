@@ -38,10 +38,15 @@ def pull() -> None:
     model_stats.pull(propose, ["score", "combo"])
 
 
-def select(rows: list[dict], models: dict[str, dict], results: list[dict], off: set[str] = frozenset()) -> dict[str, list[int]]:
-    """Chain name -> model ids, best first. `models` is the live list by id; switched-off models are left out."""
+def select(rows: list[dict], models: dict[str, dict], results: list[dict], off: set[str] = frozenset(),
+           current: dict[str, set[int]] = {}) -> dict[str, list[int]]:
+    """Chain name -> model ids, best first. `models` is the live list by id; switched-off models are left out.
+
+    A model already in a chain (`current`) stays unless it is dead or paid: a rate limit or timeout can pass.
+    """
     tested = {r["id"]: r for r in results}
     has_tool_data = any(r.get("tools") for r in results)
+    members = set().union(*current.values())
     groups: dict[str, list[tuple]] = {}
     for row in rows:
         combo, model = row["combo"].strip().lower(), models.get(row["id"])
@@ -51,14 +56,21 @@ def select(rows: list[dict], models: dict[str, dict], results: list[dict], off: 
             raise ValueError(f"unknown combo {combo!r} for {row['modelId']}; use one of {COMBOS}")
         seconds = 0.0
         if results:
-            result = tested.get(health.request_name(model))
-            if not result or result["status"] != "ok" or result.get("free") == "no" or health.source_of(model) in off:
+            result = tested.get(health.request_name(model)) or {}
+            if result.get("free") == "no" or result.get("status") in health.OFF or health.source_of(model) in off:
                 continue
-            if result.get("tools") == "no":
+            if result.get("status") != "ok":  # no answer this time
+                if int(row["id"]) not in members:
+                    continue
+                if int(row["id"]) in current.get("chats", set()):
+                    combo = "chats"
+                seconds = float("inf")
+            elif result.get("tools") == "no":
                 combo = "chats"
             elif combo != "chats" and has_tool_data and result.get("tools") != "yes":
                 continue
-            seconds = float(result["seconds"])
+            else:
+                seconds = float(result["seconds"])
         groups.setdefault(combo, []).append((-int(row["score"]), seconds, int(row["id"])))
     return {name: [model_id for *_, model_id in sorted(groups[name])] for name in COMBOS if name in groups}
 
@@ -86,16 +98,17 @@ def push_chains(ask: bool = True) -> None:
         print("no test log, building the chains from the CSV unfiltered")
     token = model_stats.login()
     models = {str(m["id"]): m for m in model_stats.call("GET", "/api/models", token)}
-    groups = select(rows, models, results, sources.disabled(health.source_state()))
     existing = {p["name"].lower(): p for p in model_stats.call("GET", "/api/profiles", token)}
+    saved = {name: [m["model_db_id"] for m in model_stats.call("GET", f"/api/profiles/{existing[name]['id']}/models", token)
+                    if m["enabled"]] for name in COMBOS if name in existing}  # in priority order
+    groups = select(rows, models, results, sources.disabled(health.source_state()),
+                    {name: set(ids) for name, ids in saved.items()})
     todo = []
     for name in COMBOS:
         if name not in groups:
             print(f"warning: no working model for {name}; the server keeps its old list")
             continue
-        profile, ids = existing.get(name), groups[name]
-        chain = model_stats.call("GET", f"/api/fallback?profile={profile['id']}", token) if profile else []
-        now = [m["modelDbId"] for m in sorted(chain, key=lambda m: m["priority"]) if m["enabled"]]
+        profile, ids, now = existing.get(name), groups[name], saved.get(name, [])
         if ids == now:
             continue
         print(f"{name}: {'update' if profile else 'create'}, {len(ids)} models "
@@ -144,6 +157,10 @@ def check() -> None:
     assert select(rows, models, log) == {"heavy": [2, 1], "chats": [3]}
     assert select(rows, models, []) == {"heavy": [1, 2, 3, 4, 6]}
     assert select(rows, models, log, {"p"}) == {}
+    held = {"heavy": {4, 6}, "chats": {2}}  # 4 timed out and stays, 6 is paid and goes
+    assert select(rows, models, log, current=held) == {"heavy": [2, 1, 4], "chats": [3]}
+    busy = [{**r, "status": "rate_limit", "tools": ""} if r["id"] == "talker" else r for r in log]
+    assert select(rows, models, busy, current={"chats": {3}})["chats"] == [3]
     assert body_for([2, 1]) == [{"modelDbId": 2, "priority": 1, "enabled": True}, {"modelDbId": 1, "priority": 2, "enabled": True}]
     assert [chat_combo(s) for s in (98, 80, 60, 40, 22)] == ["extreme", "heavy", "standard", "light", ""]
     print("ok")
