@@ -3,7 +3,7 @@
 test [N]  one tiny chat request per model (N: only N models, spread over the list) -> _models_tests.csv
 score     score each source (a platform, or a custom provider by its key label) from the test log into _models_sources.csv;
           a full `test` runs it itself
-apply     disable paid, broken, no-tool-call and disabled-source models, enable the working ones again, after a y/N question
+apply     disable paid, broken and disabled-source models, enable the working ones again, after a y/N question
 
 The test and the free check are the same files as in OmniRouteService (model_test.py, free.py).
 A pinned model gets no fallback, so a reply is that model's own. Failures can put a key on cooldown.
@@ -117,11 +117,10 @@ def plan(models: list[dict], results: list[dict], off: set[str] = frozenset()) -
             continue
         if row is None:
             continue
-        reason = "paid" if row.get("free") == "no" else "no tool calls" if row.get("tools") == "no" else row["status"]
-        # No combo here can be chat-only, so a model that does not call tools is switched off.
-        if model["enabled"] and (row.get("free") == "no" or row.get("tools") == "no" or row["status"] in OFF):
+        reason = "paid" if row.get("free") == "no" else row["status"]
+        if model["enabled"] and (row.get("free") == "no" or row["status"] in OFF):
             changes.append((model, False, reason))
-        elif not model["enabled"] and row["status"] == "ok" and row.get("free") != "no" and row.get("tools") != "no":
+        elif not model["enabled"] and row["status"] == "ok" and row.get("free") != "no":
             changes.append((model, True, "working"))
     return changes
 
@@ -165,7 +164,7 @@ def check() -> None:
     off = [(m["modelId"], on) for m, on, _ in plan([{"modelId": "x", "enabled": True, "platform": "bad"}], [], {"bad"})]
     assert off == [("x", False)] and source_of({"platform": "custom", "keyLabel": "host"}) == "host"
     talk = [{"id": "talk", "status": "ok", "free": "yes", "tools": "no"}]
-    assert [(m["modelId"], on) for m, on, _ in plan([{"modelId": "talk", "enabled": True, "platform": "p"}], talk)] == [("talk", False)]
+    assert [(m["modelId"], on) for m, on, _ in plan([{"modelId": "talk", "enabled": True, "platform": "p"}], talk)] == []  # it goes to the chats chain
     print("ok")
 
 

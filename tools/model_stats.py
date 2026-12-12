@@ -87,14 +87,15 @@ def login() -> str:
     return call("POST", "/api/auth/login", body=credentials)["token"]
 
 
-def pull() -> None:
+def pull(propose=lambda model: {}, extra: list[str] = []) -> None:
+    """Write every model to the CSV; `propose` fills the `extra` columns."""
     models = call("GET", "/api/models", login())
     # utf-8-sig so Excel reads non-ASCII model names correctly.
     with CSV_PATH.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.DictWriter(file, COLUMNS, extrasaction="ignore")
+        writer = csv.DictWriter(file, COLUMNS + extra, extrasaction="ignore")
         writer.writeheader()
         for model in models:
-            writer.writerow({**model, **{name: str(model[name]).lower() for name in FLAGS}})
+            writer.writerow({**model, **propose(model), **{name: str(model[name]).lower() for name in FLAGS}})
     print(f"{len(models)} models written to {CSV_PATH}")
 
 

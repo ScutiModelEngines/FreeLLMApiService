@@ -1,3 +1,4 @@
 .env
 data/
 _models*.csv
+_default*.json
