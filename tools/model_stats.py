@@ -6,6 +6,7 @@ import csv
 import getpass
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -56,10 +57,14 @@ def call(method: str, path: str, token: str = "", body: dict | None = None):
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
-            # Login 429 is a 15 minute lockout: report it, do not wait.
-            if error.code != 429 or not token:
-                raise RuntimeError(f"{method} {path}: {error.code} {error.read().decode()}") from None
-            time.sleep(int(error.headers.get("Retry-After") or 5))
+            detail = error.read().decode()
+            busy = re.search(r"requests per minute\. Retry in (\d+)", detail)  # the whole server is busy
+            # Any other login 429 is a 15 minute lockout: report it, do not wait.
+            if error.code != 429 or not (busy or token):
+                raise RuntimeError(f"{method} {path}: {error.code} {detail}") from None
+            wait = int(busy[1]) + 1 if busy else int(error.headers.get("Retry-After") or 5)
+            print(f"server rate limit, waiting {wait}s")
+            time.sleep(wait)
 
 
 def dotenv(name: str) -> str:
