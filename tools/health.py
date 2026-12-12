@@ -89,7 +89,8 @@ def test(limit: str = "") -> None:
     models = model_stats.call("GET", "/api/models", token)
     by_name = {request_name(m): m for m in models}
     skip = sources.not_due(source_state(), date.today())
-    names = [n for n, m in by_name.items() if source_of(m) not in skip]
+    # The server answers 404 "disabled" for a switched-off model: testing one only counts against its source.
+    names = [n for n, m in by_name.items() if m["enabled"] and source_of(m) not in skip]
     if skip:
         print(f"not testing {len(skip)} disabled sources until their monthly check")
     if limit:
